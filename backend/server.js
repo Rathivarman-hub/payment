@@ -6,18 +6,21 @@ import database from './config/database.js'
 
 const app = express();
 database()
-const FRONTEND_URL = process.env.FRONTEND_URL;
-const allowedOrigins = [
-  FRONTEND_URL,
-  "http://localhost:5173",
-  "http://localhost:3000",
-  "http://localhost:4173", // Vite preview port
-  "http://127.0.0.1:5173"
-].filter(Boolean);
+const allowedOrigins = process.env.ALLOWED_ORIGINS 
+  ? process.env.ALLOWED_ORIGINS.split(',').map(origin => origin.trim()) 
+  : ["http://localhost:5173", "http://localhost:3000", "http://localhost:4173"];
 
 app.use(express.json());
 app.use(cors({
-  origin: allowedOrigins,
+  origin: (origin, callback) => {
+    // Allow requests with no origin (like mobile apps or curl)
+    if (!origin) return callback(null, true);
+    if (allowedOrigins.indexOf(origin) !== -1 || allowedOrigins.includes("*")) {
+      callback(null, true);
+    } else {
+      callback(new Error('By CORS: This origin is not allowed'));
+    }
+  },
   methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
   credentials: true
 }));
