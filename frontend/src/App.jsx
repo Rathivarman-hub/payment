@@ -17,6 +17,13 @@ function App() {
 		
 		if (!window.Razorpay) {
 			console.error("Razorpay SDK not loaded! Check your connection or index.html");
+			alert("Razorpay SDK failed to load. Please check your internet connection.");
+			return;
+		}
+
+		if (!key) {
+			console.error("Razorpay Key ID is missing!");
+			alert("Razorpay Key ID is missing. Check your .env file.");
 			return;
 		}
 
@@ -49,7 +56,11 @@ function App() {
 				address: "Razorpay Corporate Office",
 			},
 			theme: {
-				color: "#3399cc",
+				color: "#6366f1",
+			},
+			retry: {
+				enabled: true,
+				max_count: 3
 			},
 			modal: {
 				ondismiss: function () {
@@ -59,32 +70,50 @@ function App() {
 		};
 		const rzp1 = new window.Razorpay(options);
 		rzp1.open();
+
+		rzp1.on('payment.failed', function (response) {
+			console.error("Payment Failed:", response.error);
+			alert("Payment failed: " + response.error.description);
+		});
 	};
 
 	const handlePayment = async () => {
 		try {
+			if (!BASE_URL) {
+				console.error("VITE_API_BASE_URL is not defined in .env");
+				alert("Configuration error: API Base URL is missing.");
+				return;
+			}
 			console.log("Creating order for amount:", book.price);
 			const orderUrl = `${BASE_URL}/api/payment/orders`;
 			const { data: response } = await axios.post(orderUrl, { amount: book.price });
-			console.log("Order Created Successfully:", response.data);
-			initPayment(response.data);
+			
+			if (response && response.data) {
+				console.log("Order Created Successfully:", response.data);
+				initPayment(response.data);
+			} else {
+				throw new Error("Invalid order response from server");
+			}
 		} catch (error) {
-			console.error("error during payment flow:", error);
+			console.error("Error during payment flow:", error);
+			alert("Server error: Could not create order. Make sure the backend is running.");
 		}
 	};
 
 	return (
 		<div className="App">
 			<div className="book_container">
-				<img src={book.img} alt="book_img" className="book_img" />
-				<p className="book_name">{book.name}</p>
-				<p className="book_author">By {book.author}</p>
-				<p className="book_price">
-					Price : <span>&#x20B9; {book.price}</span>
-				</p>
-				<button onClick={handlePayment} className="buy_btn">
-					buy now
-				</button>
+				<img src={book.img} alt={book.name} className="book_img" />
+				<div className="book_details">
+					<h1 className="book_name">{book.name}</h1>
+					<p className="book_author">by {book.author}</p>
+					<p className="book_price">
+						Price: <span>&#x20B9; {book.price}</span>
+					</p>
+					<button onClick={handlePayment} className="buy_btn">
+						Buy Now
+					</button>
+				</div>
 			</div>
 		</div>
 	);
